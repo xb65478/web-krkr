@@ -1,0 +1,2416 @@
+<!doctype html>
+<html lang="en-us">
+	<head>
+		<meta charset="utf-8" />
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+		<title>Kirikiri SDL2</title>
+		<style>
+			:root {
+				--krkr-aspect-width: min(100vw, calc(100vh * 1.7777777778));
+				--krkr-aspect-height: min(100vh, calc(100vw * 0.5625));
+			}
+
+			html,
+			body {
+				width: 100%;
+				height: 100%;
+				margin: 0;
+				overflow: hidden;
+				background-color: black;
+			}
+
+			body {
+				font-family: arial;
+			}
+
+			#motion_logo_showcase_panel {
+				position: fixed;
+				right: 18px;
+				top: 18px;
+				z-index: 10000;
+				min-width: 280px;
+				max-width: min(420px, calc(100vw - 36px));
+				padding: 12px 14px;
+				box-sizing: border-box;
+				background: rgba(8, 10, 12, 0.82);
+				border: 1px solid rgba(255, 255, 255, 0.18);
+				color: #f4f7fb;
+				font: 12px/1.45 Menlo, Consolas, monospace;
+				pointer-events: none;
+			}
+
+			#motion_logo_showcase_panel strong {
+				display: block;
+				margin-bottom: 7px;
+				font: 700 14px/1.2 Arial, sans-serif;
+			}
+
+			#motion_logo_showcase_panel .row {
+				display: grid;
+				grid-template-columns: 132px 1fr;
+				gap: 8px;
+				white-space: nowrap;
+			}
+
+			#motion_logo_showcase_panel .key {
+				color: #aeb9c7;
+			}
+
+			#motion_logo_showcase_panel .ok {
+				color: #87e18a;
+			}
+
+			#motion_logo_showcase_panel .warn {
+				color: #ffd27a;
+			}
+
+			#motion_logo_showcase_panel .bad {
+				color: #ff8d8d;
+			}
+
+			.emscripten {
+				padding-right: 0;
+				margin-left: auto;
+				margin-right: auto;
+				display: block;
+			}
+			div.emscripten {
+				text-align: center;
+			}
+			div.emscripten_border {
+				border: 1px solid black;
+			}
+			/* the canvas *must not* have any border or padding, or mouse coords will be wrong */
+			canvas.emscripten,
+			video.emscripten {
+				border: 0 none;
+				background-color: black;
+				position: fixed !important;
+				left: 50% !important;
+				top: 50% !important;
+				width: var(--krkr-aspect-width) !important;
+				height: var(--krkr-aspect-height) !important;
+				max-width: 100vw;
+				max-height: 100vh;
+				padding: 0 !important;
+				margin: 0 !important;
+				transform: translate(-50%, -50%);
+				display: block;
+				box-sizing: content-box;
+			}
+
+			#emscripten_logo {
+				display: inline-block;
+				margin: 0;
+			}
+
+			.spinner {
+				height: 30px;
+				width: 30px;
+				margin: 0;
+				margin-top: 20px;
+				margin-left: 20px;
+				display: inline-block;
+				vertical-align: top;
+
+				-webkit-animation: rotation 0.8s linear infinite;
+				-moz-animation: rotation 0.8s linear infinite;
+				-o-animation: rotation 0.8s linear infinite;
+				animation: rotation 0.8s linear infinite;
+
+				border-left: 5px solid rgb(235, 235, 235);
+				border-right: 5px solid rgb(235, 235, 235);
+				border-bottom: 5px solid rgb(235, 235, 235);
+				border-top: 5px solid rgb(120, 120, 120);
+
+				border-radius: 100%;
+				background-color: rgb(189, 215, 46);
+			}
+
+			@-webkit-keyframes rotation {
+				from {
+					-webkit-transform: rotate(0deg);
+				}
+				to {
+					-webkit-transform: rotate(360deg);
+				}
+			}
+			@-moz-keyframes rotation {
+				from {
+					-moz-transform: rotate(0deg);
+				}
+				to {
+					-moz-transform: rotate(360deg);
+				}
+			}
+			@-o-keyframes rotation {
+				from {
+					-o-transform: rotate(0deg);
+				}
+				to {
+					-o-transform: rotate(360deg);
+				}
+			}
+			@keyframes rotation {
+				from {
+					transform: rotate(0deg);
+				}
+				to {
+					transform: rotate(360deg);
+				}
+			}
+
+			#status {
+				display: inline-block;
+				vertical-align: top;
+				margin-top: 30px;
+				margin-left: 20px;
+				font-weight: bold;
+				color: rgb(120, 120, 120);
+			}
+
+			#progress {
+				height: 20px;
+				width: 300px;
+			}
+
+			#controls {
+				display: inline-block;
+				float: right;
+				vertical-align: top;
+				margin-top: 30px;
+				margin-right: 20px;
+			}
+
+			#output {
+				width: 100%;
+				height: 200px;
+				margin: 0 auto;
+				margin-top: 10px;
+				border-left: 0px;
+				border-right: 0px;
+				padding-left: 0px;
+				padding-right: 0px;
+				display: block;
+				background-color: black;
+				color: white;
+				font-family: "Lucida Console", Monaco, monospace;
+				outline: none;
+			}
+		</style>
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0"
+			id="matherfuckview"
+		/>
+		<!--<meta name="viewport" content="width=device-width, initial-scale=1.0" />-->
+	</head>
+	<body>
+		<!--<div style="position: absolute; left:0; top:0">-->
+		<canvas
+			class="emscripten"
+			id="canvas"
+			width="1280"
+			height="720"
+			oncontextmenu="event.preventDefault()"
+			tabindex="-1"
+		></canvas>
+		<!--</div>-->
+		<script type="text/javascript" src="/audioutil.js"></script>
+		<script type="text/javascript" src="/videoutil.js"></script>
+		<script type="text/javascript">
+			var statusElement = document.getElementById("status");
+			var progressElement = document.getElementById("progress");
+			var spinnerElement = document.getElementById("spinner");
+			var fuckview = document.getElementById("matherfuckview");
+
+			function krkrRequestedLogLevel() {
+				try {
+					var params = new URLSearchParams(location.search || "");
+					var level = params.get("loglevel") || params.get("krkr_loglevel");
+					return level && /^[123]$/.test(level) ? Number(level) : 1;
+				} catch (e) {
+					return 1;
+				}
+			}
+
+			function krkrDiagnosticFlagsAllowed() {
+				return krkrRequestedLogLevel() >= 2;
+			}
+
+			(function setupMotionClickBurstTrace() {
+				function hasTrueLikeParam(params, name) {
+					return params.has(name) ||
+						params.get(name) === "1" ||
+						params.get(name) === "true";
+				}
+
+				var enabled = false;
+				try {
+					var params = new URLSearchParams(location.search || "");
+					enabled = hasTrueLikeParam(params, "motion_click_burst_trace") ||
+						hasTrueLikeParam(params, "krkr_motion_click_burst_trace") ||
+						hasTrueLikeParam(params, "motion_trace") ||
+						hasTrueLikeParam(params, "krkr_motion_trace");
+					if (!enabled && krkrDiagnosticFlagsAllowed()) {
+						enabled = localStorage.getItem("krkr_motion_click_burst_trace") === "1" ||
+							localStorage.getItem("krkr_motion_trace") === "1";
+					}
+				} catch (e) {}
+				if (!enabled && globalThis.__krkrMotionClickBurstTrace !== true &&
+					globalThis.__krkrMotionClickBurstTrace !== 1 &&
+					globalThis.__krkrMotionClickBurstTrace !== "1") {
+					return;
+				}
+
+				globalThis.__krkrMotionClickBurstTrace = true;
+				if (globalThis.__krkrMotionClickBurstTraceMirrorInstalled) return;
+				globalThis.__krkrMotionClickBurstTraceMirrorInstalled = true;
+
+				var prefixes = [
+					"[MOTION-CLICK-BURST]",
+					"[KAG-MOTION-BURST]",
+					"[MOTION-WORK-BURST]",
+					"[MOTION-DOWN]",
+					"[MOTION-CHECK]",
+					"[MOTION-FOCUS]",
+					"[MOTION-ACTION]",
+					"[INPUT-TJS]",
+					"[SYSTEM-ACTION]",
+					"[PERF]",
+				];
+
+				function shouldMirror(text) {
+					for (var i = 0; i < prefixes.length; i++) {
+						if (text.indexOf(prefixes[i]) >= 0) return true;
+					}
+					return false;
+				}
+
+				function mirror(text) {
+					if (!shouldMirror(text)) return;
+					if (!window._krkrLogBuf) window._krkrLogBuf = [];
+					window._krkrLogBuf.push(text + "\n");
+					if (!window._krkrLogTimer) {
+						window._krkrLogTimer = setTimeout(function() {
+							window._krkrLogTimer = null;
+							var buf = window._krkrLogBuf.join("");
+							window._krkrLogBuf = [];
+							fetch("/__krkrlog", { method: "POST", body: buf }).catch(function() {});
+						}, 150);
+					}
+				}
+
+				["log", "warn", "error"].forEach(function(name) {
+					var orig = console[name];
+					console[name] = function() {
+						var text = arguments.length > 1 ?
+							Array.prototype.slice.call(arguments).join(" ") :
+							String(arguments[0]);
+						try { mirror(text); } catch (e) {}
+						return orig.apply(this, arguments);
+					};
+				});
+
+				console.log("[MOTION-CLICK-BURST] browser-trace enabled");
+			})();
+
+			(function setupManualClickTrace() {
+				function isEnabled() {
+					try {
+						var params = new URLSearchParams(location.search || "");
+						if (
+							params.has("click_trace") ||
+							params.get("click_trace") === "1" ||
+							params.get("click_trace") === "true"
+						) return true;
+						if (krkrDiagnosticFlagsAllowed() &&
+							localStorage.getItem("krkr_click_trace") === "1") return true;
+					} catch (e) {}
+					return false;
+				}
+
+				if (!isEnabled()) return;
+
+				var seq = 0;
+				var logicalWidth = 1280;
+				var logicalHeight = 720;
+				var buttons = [
+					{ name: "bt_start", x1: 1054, y1: 431, x2: 1254, y2: 477 },
+					{ name: "bt_load", x1: 1054, y1: 479, x2: 1254, y2: 525 },
+					{ name: "bt_extra", x1: 1054, y1: 527, x2: 1254, y2: 573 },
+					{ name: "bt_config", x1: 1054, y1: 574, x2: 1254, y2: 620 },
+					{ name: "bt_exit", x1: 1054, y1: 622, x2: 1254, y2: 668 },
+				];
+
+				function pickButton(x, y) {
+					for (var i = 0; i < buttons.length; i++) {
+						var b = buttons[i];
+						if (x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2) return b.name;
+					}
+					return "";
+				}
+
+				function round(v) {
+					return Math.round(v * 100) / 100;
+				}
+
+				function describeNode(node) {
+					if (!node) return "";
+					var parts = [node.tagName ? node.tagName.toLowerCase() : String(node)];
+					if (node.id) parts.push("#" + node.id);
+					if (node.className && typeof node.className === "string") {
+						parts.push("." + node.className.trim().replace(/\s+/g, "."));
+					}
+					return parts.join("");
+				}
+
+				function findMatchingSdlInput(item) {
+					var inputs = [];
+					try {
+						inputs = globalThis.__krkr_sdl_inputs || [];
+					} catch (e) {}
+					var wantPhase = item.type === "pointerdown" ? "down" : "up";
+					var best = null;
+					var bestScore = Infinity;
+					for (var i = inputs.length - 1; i >= 0; i--) {
+						var input = inputs[i];
+						if (!input || input.phase !== wantPhase) continue;
+						var dx = input.drawX - item.engine.x;
+						var dy = input.drawY - item.engine.y;
+						var age = Date.now() - input.time;
+						if (age < 0 || age > 2000) continue;
+						var score = Math.abs(dx) + Math.abs(dy) + age / 1000;
+						if (score < bestScore) {
+							bestScore = score;
+							best = Object.assign({}, input, {
+								deltaX: dx,
+								deltaY: dy,
+								ageMs: age
+							});
+						}
+					}
+					return best;
+				}
+
+				function capture(ev) {
+					var canvas = document.getElementById("canvas");
+					if (!canvas) return null;
+					var rect = canvas.getBoundingClientRect();
+					var style = getComputedStyle(canvas);
+					var paddingLeft = parseFloat(style.paddingLeft) || 0;
+					var paddingRight = parseFloat(style.paddingRight) || 0;
+					var paddingTop = parseFloat(style.paddingTop) || 0;
+					var paddingBottom = parseFloat(style.paddingBottom) || 0;
+					var contentWidth = rect.width - paddingLeft - paddingRight;
+					var contentHeight = rect.height - paddingTop - paddingBottom;
+					var contentX = ev.clientX - rect.left - paddingLeft;
+					var contentY = ev.clientY - rect.top - paddingTop;
+					var engineX = contentWidth ? contentX * logicalWidth / contentWidth : NaN;
+					var engineY = contentHeight ? contentY * logicalHeight / contentHeight : NaN;
+					var backingX = contentWidth ? contentX * canvas.width / contentWidth : NaN;
+					var backingY = contentHeight ? contentY * canvas.height / contentHeight : NaN;
+					var roundedEngineX = Math.round(engineX);
+					var roundedEngineY = Math.round(engineY);
+					var hit = document.elementFromPoint(ev.clientX, ev.clientY);
+					return {
+						seq: ++seq,
+						time: new Date().toISOString(),
+						type: ev.type,
+						pointerType: ev.pointerType || "",
+						button: ev.button,
+						buttons: ev.buttons,
+						client: { x: round(ev.clientX), y: round(ev.clientY) },
+						page: { x: round(ev.pageX), y: round(ev.pageY) },
+						screen: { x: round(ev.screenX), y: round(ev.screenY) },
+						canvas: {
+							width: canvas.width,
+							height: canvas.height,
+							rectLeft: round(rect.left),
+							rectTop: round(rect.top),
+							rectWidth: round(rect.width),
+							rectHeight: round(rect.height),
+							paddingLeft: round(paddingLeft),
+							paddingTop: round(paddingTop),
+							paddingRight: round(paddingRight),
+							paddingBottom: round(paddingBottom),
+							contentWidth: round(contentWidth),
+							contentHeight: round(contentHeight),
+						},
+						engine: {
+							x: roundedEngineX,
+							y: roundedEngineY,
+							floatX: round(engineX),
+							floatY: round(engineY),
+							backingX: Math.round(backingX),
+							backingY: Math.round(backingY),
+							backingFloatX: round(backingX),
+							backingFloatY: round(backingY),
+							inContent: contentX >= 0 && contentY >= 0 &&
+								contentX <= contentWidth && contentY <= contentHeight,
+							titleButton: pickButton(roundedEngineX, roundedEngineY),
+						},
+						viewport: {
+							innerWidth: window.innerWidth,
+							innerHeight: window.innerHeight,
+							devicePixelRatio: window.devicePixelRatio || 1,
+							visualWidth: window.visualViewport ? round(window.visualViewport.width) : null,
+							visualHeight: window.visualViewport ? round(window.visualViewport.height) : null,
+							visualOffsetLeft: window.visualViewport ? round(window.visualViewport.offsetLeft) : null,
+							visualOffsetTop: window.visualViewport ? round(window.visualViewport.offsetTop) : null,
+						},
+						target: describeNode(ev.target),
+						elementAtPoint: describeNode(hit),
+						url: location.href,
+					};
+				}
+
+				function sendNow(ev) {
+					var item = capture(ev);
+					if (!item) return;
+					item.sdl = findMatchingSdlInput(item);
+					var text = "[CLICK-TRACE] " + JSON.stringify(item);
+					console.log(text);
+					try {
+						fetch("/__clicklog", {
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify(item),
+							keepalive: true,
+						}).catch(function() {});
+					} catch (e) {}
+				}
+
+				function send(ev) {
+					setTimeout(function() { sendNow(ev); }, 80);
+				}
+
+				["pointerdown", "pointerup", "click"].forEach(function(name) {
+					document.addEventListener(name, send, true);
+				});
+
+				console.log("[CLICK-TRACE] enabled; writing to /tmp/web-krkr-clicks.log");
+			})();
+
+			(function setupPsbDumpDebug() {
+				function isEnabled() {
+					try {
+						var params = new URLSearchParams(location.search || "");
+						if (
+							params.has("psb_dump") ||
+							params.get("psb_dump") === "1" ||
+							params.get("psb_dump") === "true"
+						) return true;
+						if (krkrDiagnosticFlagsAllowed() &&
+							localStorage.getItem("krkr_psb_dump") === "1") return true;
+					} catch (e) {}
+					return globalThis.__krkr_psb_dump === true;
+				}
+
+				globalThis.__krkr_psb_dump_enabled = isEnabled();
+				if (!globalThis.__krkr_psb_dump_enabled) return;
+
+				var panel = null;
+				var list = null;
+				var status = null;
+
+				function ensurePanel() {
+					if (panel) return;
+					panel = document.createElement("div");
+					panel.id = "__krkr_psb_dump_panel";
+					panel.style.position = "fixed";
+					panel.style.right = "12px";
+					panel.style.top = "12px";
+					panel.style.bottom = "12px";
+					panel.style.width = "390px";
+					panel.style.zIndex = "100000";
+					panel.style.display = "flex";
+					panel.style.flexDirection = "column";
+					panel.style.background = "rgba(10, 12, 14, 0.94)";
+					panel.style.border = "1px solid rgba(255,255,255,0.22)";
+					panel.style.color = "#f5f7fb";
+					panel.style.font = "12px/1.35 Menlo, Consolas, monospace";
+					panel.style.boxShadow = "0 12px 36px rgba(0,0,0,0.45)";
+					panel.style.pointerEvents = "auto";
+
+					var header = document.createElement("div");
+					header.style.display = "flex";
+					header.style.alignItems = "center";
+					header.style.gap = "8px";
+					header.style.padding = "10px";
+					header.style.borderBottom = "1px solid rgba(255,255,255,0.15)";
+
+					var title = document.createElement("div");
+					title.textContent = "PSB dumps";
+					title.style.fontWeight = "700";
+					title.style.flex = "1";
+
+					status = document.createElement("div");
+					status.textContent = "0 items";
+					status.style.color = "#b9c2d0";
+
+					var close = document.createElement("button");
+					close.textContent = "hide";
+					close.style.background = "rgba(255,255,255,0.1)";
+					close.style.color = "#fff";
+					close.style.border = "1px solid rgba(255,255,255,0.2)";
+					close.style.padding = "3px 7px";
+					close.style.cursor = "pointer";
+					close.onclick = function() { panel.style.display = "none"; };
+
+					header.appendChild(title);
+					header.appendChild(status);
+					header.appendChild(close);
+					panel.appendChild(header);
+
+					list = document.createElement("div");
+					list.style.overflow = "auto";
+					list.style.padding = "10px";
+					list.style.display = "grid";
+					list.style.gridTemplateColumns = "1fr";
+					list.style.gap = "8px";
+					panel.appendChild(list);
+
+					document.body.appendChild(panel);
+				}
+
+				function shortName(name) {
+					if (!name) return "(unnamed)";
+					return name.length > 58 ? "..." + name.slice(-55) : name;
+				}
+
+				function makeLink(text, href, downloadName) {
+					var a = document.createElement("a");
+					a.href = href;
+					a.textContent = text;
+					a.target = "_blank";
+					a.rel = "noopener";
+					if (downloadName) a.download = downloadName;
+					a.style.color = "#9ed0ff";
+					a.style.textDecoration = "none";
+					return a;
+				}
+
+				function renderPanel() {
+					ensurePanel();
+					var dump = globalThis.__krkr_psb_dumps || { items: [] };
+					var items = dump.items || [];
+					status.textContent = items.length + " items";
+					list.textContent = "";
+
+					items.slice(-80).reverse().forEach(function(item) {
+						var row = document.createElement("div");
+						row.style.display = "grid";
+						row.style.gridTemplateColumns = "96px 1fr";
+						row.style.gap = "8px";
+						row.style.padding = "8px";
+						row.style.background = "rgba(255,255,255,0.055)";
+						row.style.border = "1px solid rgba(255,255,255,0.1)";
+
+						var imgWrap = document.createElement("div");
+						imgWrap.style.width = "96px";
+						imgWrap.style.height = "72px";
+						imgWrap.style.background = "rgba(255,255,255,0.08)";
+						imgWrap.style.display = "flex";
+						imgWrap.style.alignItems = "center";
+						imgWrap.style.justifyContent = "center";
+						imgWrap.style.overflow = "hidden";
+						if (item.dataUrl) {
+							var img = document.createElement("img");
+							img.src = item.dataUrl;
+							img.style.maxWidth = "96px";
+							img.style.maxHeight = "72px";
+							img.style.objectFit = "contain";
+							imgWrap.appendChild(img);
+						}
+
+						var body = document.createElement("div");
+						body.style.minWidth = "0";
+						var name = document.createElement("div");
+						name.textContent = "#" + item.id + " " + item.kind + " " + item.width + "x" + item.height;
+						name.style.color = item.kind === "composite" ? "#c5f7c8" : "#f5f7fb";
+						name.style.fontWeight = "700";
+						var path = document.createElement("div");
+						path.textContent = shortName(item.name);
+						path.title = item.name || "";
+						path.style.color = "#b9c2d0";
+						path.style.overflow = "hidden";
+						path.style.textOverflow = "ellipsis";
+						path.style.whiteSpace = "nowrap";
+						var meta = document.createElement("div");
+						var m = item.meta || {};
+						meta.textContent = "fmt=" + (m.format || "?") +
+							" pos=(" + (m.left ?? m.offsetX ?? 0) + "," + (m.top ?? m.offsetY ?? 0) + ")" +
+							" raw=" + (item.rawBytesLength || 0);
+						meta.style.color = "#8e99a8";
+						var links = document.createElement("div");
+						links.style.display = "flex";
+						links.style.gap = "10px";
+						links.style.marginTop = "4px";
+						if (item.dataUrl) links.appendChild(makeLink("image", item.dataUrl, ""));
+						if (item.rawBytesUrl) links.appendChild(makeLink("raw", item.rawBytesUrl, "psb-dump-" + item.id + ".bin"));
+						if (item.rawBytesOmitted) {
+							var omitted = document.createElement("span");
+							omitted.textContent = "raw omitted";
+							omitted.style.color = "#e7b76d";
+							links.appendChild(omitted);
+						}
+
+						body.appendChild(name);
+						body.appendChild(path);
+						body.appendChild(meta);
+						body.appendChild(links);
+						row.appendChild(imgWrap);
+						row.appendChild(body);
+						list.appendChild(row);
+					});
+				}
+
+				globalThis.__krkr_psb_dump_update = function() {
+					renderPanel();
+				};
+				globalThis.__krkr_showPsbDumps = function() {
+					ensurePanel();
+					panel.style.display = "flex";
+					renderPanel();
+				};
+				globalThis.__krkr_psb_dump_table = function() {
+					var dump = globalThis.__krkr_psb_dumps || { items: [] };
+					console.table((dump.items || []).map(function(item) {
+						return {
+							id: item.id,
+							kind: item.kind,
+							name: item.name,
+							width: item.width,
+							height: item.height,
+							format: item.meta && item.meta.format,
+							rawBytes: item.rawBytesLength
+						};
+					}));
+				};
+
+				if (document.readyState === "loading") {
+					document.addEventListener("DOMContentLoaded", ensurePanel);
+				} else {
+					ensurePanel();
+				}
+			})();
+
+			(function setupMotionLogoShowcase() {
+				var params = new URLSearchParams(location.search || "");
+				var enabled =
+					params.get("motion_logo_showcase") === "1" ||
+					params.get("logo_showcase") === "1" ||
+					params.get("showcase") === "m2logo";
+				if (!enabled) return;
+
+				var rows = {};
+				var panel = null;
+				var stopped = false;
+				var attemptCount = 0;
+				var stepTimer = 0;
+				var deadline = 0;
+				var logoMotion = params.get("motion_logo_motion") ||
+					params.get("logo_motion") || "back_white";
+				logoMotion = String(logoMotion || "back_white").replace(/[^A-Za-z0-9_./-]/g, "");
+				if (!logoMotion) logoMotion = "back_white";
+				var rendererBackend = params.get("motion_renderer_backend") ||
+					params.get("renderer_backend") || "static-psb";
+				rendererBackend = String(rendererBackend || "static-psb").replace(/[^A-Za-z0-9_.-]/g, "");
+				if (!rendererBackend) rendererBackend = "static-psb";
+
+				function ensurePanel() {
+					if (panel) return panel;
+					panel = document.createElement("div");
+					panel.id = "motion_logo_showcase_panel";
+					panel.innerHTML =
+						"<strong>M2 logo visible renderer</strong>" +
+						"<div class='row'><span class='key'>motion</span><span id='mls_motion'></span></div>" +
+						"<div class='row'><span class='key'>status</span><span id='mls_status'>waiting engine</span></div>" +
+						"<div class='row'><span class='key'>rendered</span><span id='mls_rendered'>?</span></div>" +
+						"<div class='row'><span class='key'>tick/frame</span><span id='mls_frame'>?</span></div>" +
+						"<div class='row'><span class='key'>draws</span><span id='mls_draws'>?</span></div>" +
+						"<div class='row'><span class='key'>pathUsed</span><span id='mls_path'>?</span></div>" +
+						"<div class='row'><span class='key'>triangles</span><span id='mls_triangles'>?</span></div>" +
+						"<div class='row'><span class='key'>commands</span><span id='mls_commands'>?</span></div>" +
+						"<div class='row'><span class='key'>target</span><span id='mls_target'>?</span></div>" +
+						"<div class='row'><span class='key'>mismatch</span><span id='mls_mismatch'>?</span></div>";
+					document.body.appendChild(panel);
+					["motion", "status", "rendered", "frame", "draws", "path", "triangles", "commands", "target", "mismatch"].forEach(function(id) {
+						rows[id] = document.getElementById("mls_" + id);
+					});
+					setRow("motion", logoMotion, "ok");
+					return panel;
+				}
+
+				function text(v) {
+					if (typeof v === "undefined" || v === null) return "void";
+					return "" + v;
+				}
+
+				function setRow(id, value, cls) {
+					ensurePanel();
+					var node = rows[id];
+					if (!node) return;
+					node.textContent = text(value);
+					node.className = cls || "";
+				}
+
+					function setStatus(value, cls) {
+						setRow("status", value, cls);
+					}
+
+					function publishShowcaseState(raw, visible, animated, ok, statusText) {
+						var snapshot = {
+							ok: !!ok,
+							animated: !!animated,
+							status: statusText || "",
+							raw: raw || "",
+							visible: visible || {},
+							updatedAt: Date.now()
+						};
+						globalThis.__motionLogoShowcaseState = snapshot;
+						if (!globalThis.__motionLogoShowcaseHistory) {
+							globalThis.__motionLogoShowcaseHistory = [];
+						}
+						globalThis.__motionLogoShowcaseHistory.push(snapshot);
+						if (globalThis.__motionLogoShowcaseHistory.length > 120) {
+							globalThis.__motionLogoShowcaseHistory.shift();
+						}
+					}
+
+				function evalTJS(script) {
+					if (!globalThis.Module || typeof Module.evalTJS !== "function") {
+						throw new Error("Module.evalTJS is not ready");
+					}
+					return Module.evalTJS(script);
+				}
+
+				function probeTjsMainWindowReady() {
+					try {
+						if (!globalThis.__krkr_render || !(__krkr_render.frameCount > 0)) {
+							return false;
+						}
+						return evalTJS(String.raw`
+(function(){
+  try {
+    if (typeof Window != "Object" || Window.mainWindow === void) return "0";
+    if (Window.mainWindow.primaryLayer === void) return "0";
+    return "1";
+  } catch(e) {
+    return "0";
+  }
+})()
+`) === "1";
+					} catch (e) {
+						return false;
+					}
+				}
+
+				function parseRows(raw) {
+					var result = {};
+					String(raw || "").split(/\r?\n/).forEach(function(line) {
+						if (!line || line.indexOf("|") < 0) return;
+						var parts = line.split("|");
+						var step = parts.shift();
+						var values = {};
+						parts.forEach(function(part) {
+							var eq = part.indexOf("=");
+							if (eq < 0) values[part] = "";
+							else values[part.slice(0, eq)] = part.slice(eq + 1);
+						});
+						result[step] = values;
+					});
+					return result;
+				}
+
+				function scheduleStep(delayMs) {
+					if (stepTimer) clearTimeout(stepTimer);
+					stepTimer = setTimeout(runShowcaseStep, delayMs);
+				}
+
+				function runShowcaseStep() {
+					if (stopped) return;
+					attemptCount++;
+					if (attemptCount <= 1) setStatus("starting renderer", "warn");
+					var script = String.raw`
+(function(){
+  var lines = [];
+  var host;
+  var drawLayer;
+  var rm;
+  var player;
+  var state;
+  var fallbackLayer;
+  var stage = "boot";
+  var errorText = function(e) {
+    try {
+      if (e !== void && e.message !== void) return "" + e.message;
+    } catch (e2) {}
+    try { return "" + e; } catch (e3) {}
+    return "unknown-error";
+  };
+  try {
+    stage = "window";
+    if (typeof Window != "Object" || Window.mainWindow === void) {
+      return "ERR motion_logo_showcase\nerror|stage=window|message=main-window-not-ready";
+    }
+    host = Window.mainWindow;
+    if (host.primaryLayer === void) {
+      return "ERR motion_logo_showcase\nerror|stage=layer|message=primary-layer-not-ready";
+    }
+    stage = "link";
+    try {
+      if (host._motionLogoShowcaseLinked !== 1) {
+        Plugins.link("motionplayer.dll");
+        host._motionLogoShowcaseLinked = 1;
+      }
+    } catch (e) {
+      Plugins.link("motionplayer.dll");
+      host._motionLogoShowcaseLinked = 1;
+    }
+    try {
+      fallbackLayer = global.__psbInterceptLayer;
+      if (fallbackLayer !== void) {
+        fallbackLayer.visible = false;
+        fallbackLayer.update(0, 0, fallbackLayer.width, fallbackLayer.height);
+      }
+    } catch (e) {}
+    stage = "layer";
+    drawLayer = void;
+    try { drawLayer = host._motionLogoShowcaseLayer; } catch (e) { drawLayer = void; }
+    if (drawLayer === void) {
+      var baseWidth = 1280;
+      var baseHeight = 720;
+      try {
+        if (host.primaryLayer.width > 0) baseWidth = host.primaryLayer.width;
+        if (host.primaryLayer.height > 0) baseHeight = host.primaryLayer.height;
+      } catch (e) {}
+      var layerWidth = 1280;
+      var layerHeight = 720;
+      drawLayer = new Layer(host, host.primaryLayer);
+      drawLayer.setPos(int((baseWidth - layerWidth) / 2), int((baseHeight - layerHeight) / 2));
+      drawLayer.setSize(layerWidth, layerHeight);
+      drawLayer.setImageSize(layerWidth, layerHeight);
+      drawLayer.type = ltAlpha;
+      drawLayer.face = dfAlpha;
+      drawLayer.opacity = 255;
+      drawLayer.visible = true;
+      try { drawLayer.bringToFront(); } catch (e) {}
+      host._motionLogoShowcaseLayer = drawLayer;
+    }
+    if (drawLayer === void) {
+      return "ERR motion_logo_showcase\nerror|stage=layer|message=draw-layer-not-ready";
+    }
+    try {
+      if (drawLayer.width != 1280 || drawLayer.height != 720) {
+        drawLayer.setSize(1280, 720);
+      }
+      if (drawLayer.imageWidth != 1280 || drawLayer.imageHeight != 720) {
+        drawLayer.setImageSize(1280, 720);
+      }
+      drawLayer.type = ltAlpha;
+      drawLayer.face = dfAlpha;
+      drawLayer.opacity = 255;
+      drawLayer.visible = true;
+    } catch (e) {}
+    try { drawLayer.bringToFront(); } catch (e) {}
+    stage = "resource-manager";
+    rm = void;
+    try { rm = host._motionLogoShowcaseRm; } catch (e) { rm = void; }
+    if (rm === void) {
+      rm = new Motion.ResourceManager(host, 1);
+      stage = "resource-load";
+      rm.load("m2logo.psb");
+      host._motionLogoShowcaseRm = rm;
+    }
+    if (rm === void) {
+      return "ERR motion_logo_showcase\nerror|stage=resource-manager|message=resource-manager-not-ready";
+    }
+    stage = "player";
+    player = void;
+    try { player = host._motionLogoShowcasePlayer; } catch (e) { player = void; }
+    if (player !== void) {
+      try {
+        if (host._motionLogoShowcaseMotion != "__LOGO_MOTION__") {
+          try { player.stop(); } catch (e) {}
+          player = void;
+          host._motionLogoShowcasePlayer = void;
+        }
+      } catch (e) {
+        player = void;
+        host._motionLogoShowcasePlayer = void;
+      }
+    }
+	    if (player === void) {
+	      player = new Motion.Player(rm);
+	      player.chara = "m2cheeseware_logo";
+	      player.motion = "__LOGO_MOTION__";
+	      player.meshDivisionRatio = 16;
+	      player.loopTime = -1;
+	      try {
+	        player.setRendererBackend("__RENDERER_BACKEND__");
+	      } catch (e) {}
+	      player.play("__LOGO_MOTION__", Motion.PlayFlagForce);
+	      host._motionLogoShowcasePlayer = player;
+	      host._motionLogoShowcaseMotion = "__LOGO_MOTION__";
+      host._motionLogoShowcaseDrawCount = 0;
+      host._motionLogoShowcaseCacheHitCount = 0;
+      host._motionLogoShowcaseReplayCount = 0;
+    }
+	    if (player === void) {
+	      return "ERR motion_logo_showcase\nerror|stage=player|message=player-not-ready";
+	    }
+	    try {
+	      player.setRendererBackend("__RENDERER_BACKEND__");
+	    } catch (e) {}
+	    if (!player.playing && !player.allplaying) {
+	      try {
+	        host._motionLogoShowcaseReplayCount =
+          (+host._motionLogoShowcaseReplayCount) + 1;
+      } catch (e) {
+        host._motionLogoShowcaseReplayCount = 1;
+      }
+      player.play("__LOGO_MOTION__", Motion.PlayFlagForce);
+    }
+    stage = "step";
+    var stepMs = 200;
+    try {
+      var stepRaw = params.get("motion_tick");
+      if (stepRaw !== null && stepRaw !== "") {
+        var parsedStep = +stepRaw;
+        if (!(parsedStep != parsedStep) && parsedStep >= 0) {
+          stepMs = parsedStep;
+        }
+      }
+    } catch (e) {}
+    player.progress(stepMs);
+    stage = "draw";
+    player.draw(drawLayer);
+    stage = "front-state";
+	    state = player.getRendererFrontState();
+    try {
+      host._motionLogoShowcaseDrawCount =
+        (+host._motionLogoShowcaseDrawCount) + 1;
+    } catch (e) {
+      host._motionLogoShowcaseDrawCount = 1;
+    }
+    if (state.lastDrawCacheHit == 1) {
+      try {
+        host._motionLogoShowcaseCacheHitCount =
+          (+host._motionLogoShowcaseCacheHitCount) + 1;
+      } catch (e) {
+        host._motionLogoShowcaseCacheHitCount = 1;
+      }
+    }
+    lines.push(
+      "m2logo.visibleBridge" +
+      "|motion=__LOGO_MOTION__" +
+      "|rendered=" + state.rendererVisibleBridgeRendered +
+      "|pathUsed=" + state.rendererVisibleBridgePathUsed +
+      "|triangleCount=" + state.rendererVisibleBridgeTriangleCount +
+	      "|commandCount=" + state.rendererVisibleBridgeCommandCount +
+	      "|rendererBackend=" + player.getRendererBackend() +
+	      "|source=" + state.rendererVisibleBridgeSource +
+      "|staticSnapshotCanvasWidth=" + state.rendererVisibleBridgeStaticSnapshotCanvasWidth +
+      "|staticSnapshotCanvasHeight=" + state.rendererVisibleBridgeStaticSnapshotCanvasHeight +
+      "|staticSnapshotOffsetX=" + state.rendererVisibleBridgeStaticSnapshotOffsetX +
+      "|staticSnapshotOffsetY=" + state.rendererVisibleBridgeStaticSnapshotOffsetY +
+      "|staticSnapshotUsedMotionLayout=" + state.rendererVisibleBridgeStaticSnapshotUsedMotionLayout +
+      "|staticSnapshotItemCount=" + state.rendererVisibleBridgeStaticSnapshotItemCount +
+      "|staticReplayScaleX=" + state.rendererVisibleBridgeStaticReplayScaleX +
+      "|staticReplayScaleY=" + state.rendererVisibleBridgeStaticReplayScaleY +
+      "|staticFirstItemSample=" + state.rendererVisibleBridgeStaticFirstItemSample +
+      "|staticLastItemSample=" + state.rendererVisibleBridgeStaticLastItemSample +
+      "|textureUniqueRefCount=" + state.rendererVisibleBridgeTextureUniqueRefCount +
+      "|sampledUvBoundsValid=" + state.rendererVisibleBridgeSampledUvBoundsValid +
+      "|sampledUvMinU=" + state.rendererVisibleBridgeSampledUvMinU +
+      "|sampledUvMaxU=" + state.rendererVisibleBridgeSampledUvMaxU +
+      "|sampledUvMinV=" + state.rendererVisibleBridgeSampledUvMinV +
+      "|sampledUvMaxV=" + state.rendererVisibleBridgeSampledUvMaxV +
+      "|drawRuntimeResourceBuilt=" + state.drawRuntimeResourceBuilt +
+      "|drawRuntimeSource=" + state.drawRuntimeSource +
+      "|drawRuntimeLayoutCount=" + state.drawRuntimeLayoutCount +
+      "|drawRuntimeRenderMethodItemCount=" + state.drawRuntimeRenderMethodItemCount +
+      "|drawRuntimeLimitOriginX=" + state.drawRuntimeLimitOriginX +
+      "|drawRuntimeLimitOriginY=" + state.drawRuntimeLimitOriginY +
+      "|drawRuntimeLimitWidth=" + state.drawRuntimeLimitWidth +
+      "|drawRuntimeLimitHeight=" + state.drawRuntimeLimitHeight +
+      "|drawRuntimeLimitZMax=" + state.drawRuntimeLimitZMax +
+      "|rmSurfaceCount=" + state.motionRenderMethodSemantics.surfaceCount +
+      "|rmItemWithSurfaceCount=" + state.motionRenderMethodSemantics.itemWithSurfaceCount +
+      "|rmM3MultiSurfaceItemCount=" + state.motionRenderMethodSemantics.m3MultiSurfaceItemCount +
+      "|m5SelfTested=" + state.motionRenderMethodSemantics.m5SelfTested +
+      "|m5SelfTestPassed=" + state.motionRenderMethodSemantics.m5SelfTestPassed +
+      "|m5Type1SurfaceCount=" + state.motionRenderMethodSemantics.m5Type1SurfaceCount +
+      "|m5ControlPointSurfaceConsumed=" + state.motionRenderMethodSemantics.m5ControlPointSurfaceConsumed +
+      "|m5SampleDeviationDist=" + state.motionRenderMethodSemantics.m5SampleDeviationDist +
+      "|m5SampleAffinePixelX=" + state.motionRenderMethodSemantics.m5SampleAffinePixelX +
+      "|m5SampleAffinePixelY=" + state.motionRenderMethodSemantics.m5SampleAffinePixelY +
+      "|m5SampleDeformedPixelX=" + state.motionRenderMethodSemantics.m5SampleDeformedPixelX +
+      "|m5SampleDeformedPixelY=" + state.motionRenderMethodSemantics.m5SampleDeformedPixelY +
+      "|m5SampleControlPt1X=" + state.motionRenderMethodSemantics.m5SampleControlPt1X +
+      "|m5SampleControlPt1Y=" + state.motionRenderMethodSemantics.m5SampleControlPt1Y +
+      "|m6CurrCoordzSample=" + state.motionRenderMethodSemantics.m6CurrCoordzSample +
+      "|m6HasStencilSample=" + state.motionRenderMethodSemantics.m6HasStencilSample +
+      "|uploadPrepared=" + state.rendererUploadPrepared +
+      "|uploadRan=" + state.rendererUploadRan +
+      "|uploadCommandCount=" + state.rendererUploadCommandCount +
+      "|uploadMismatchKind=" + state.rendererUploadMismatchKind +
+      "|uploadMismatchDetails=" + state.rendererUploadMismatchDetails +
+      "|uploadFirstVertexSample=" + state.rendererUploadFirstVertexSample +
+      "|uploadLastVertexSample=" + state.rendererUploadLastVertexSample +
+      "|uploadFirstUvSample=" + state.rendererUploadStagingFirstUvSample +
+      "|uploadLastUvSample=" + state.rendererUploadStagingLastUvSample +
+      "|uploadM4SurfaceChainCommandCount=" + state.rendererUploadM4SurfaceChainCommandCount +
+      "|uploadM4MaxSurfaceChainLength=" + state.rendererUploadM4MaxSurfaceChainLength +
+      "|uploadM4RemappedVertexCount=" + state.rendererUploadM4RemappedVertexCount +
+      "|uploadM4ViewportTransformedVertexCount=" + state.rendererUploadM4ViewportTransformedVertexCount +
+      "|uploadM4SampleNdcX=" + state.rendererUploadM4SampleNdcX +
+      "|uploadM4SampleNdcY=" + state.rendererUploadM4SampleNdcY +
+      "|uploadM4SamplePixelX=" + state.rendererUploadM4SamplePixelX +
+      "|uploadM4SamplePixelY=" + state.rendererUploadM4SamplePixelY +
+      "|uploadM4SampleMaxAbsError=" + state.rendererUploadM4SampleMaxAbsError +
+      "|targetWidth=" + state.rendererVisibleBridgeTargetWidth +
+      "|targetHeight=" + state.rendererVisibleBridgeTargetHeight +
+      "|mismatchKind=" + state.rendererVisibleBridgeMismatchKind +
+      "|mismatchDetails=" + state.rendererVisibleBridgeMismatchDetails +
+      "|tick=" + player.tickCount +
+      "|frame=" + player.getCurrentFrame() +
+      "|playing=" + player.playing +
+      "|drawCount=" + host._motionLogoShowcaseDrawCount +
+      "|cacheHitCount=" + host._motionLogoShowcaseCacheHitCount +
+      "|replayCount=" + host._motionLogoShowcaseReplayCount
+    );
+    try {
+      var commandItems = state.rendererCommandEntries;
+      if (commandItems !== void) {
+        var commandCountValue = commandItems.count;
+        lines.push("m2logo.rendererCommands|count=" + commandCountValue);
+        for (var cmdIdx = 0; cmdIdx < commandCountValue; cmdIdx++) {
+          var cmd = commandItems[cmdIdx];
+          if (cmd === void) continue;
+          lines.push(
+            "m2logo.rendererCommand" +
+            "|index=" + cmdIdx +
+            "|drawOrder=" + cmd.drawOrder +
+            "|sourceIndex=" + cmd.sourceIndex +
+            "|renderMethodItemIndex=" + cmd.renderMethodItemIndex +
+            "|label=" + cmd.label +
+            "|sourceKey=" + cmd.sourceKey +
+            "|type=" + cmd.type +
+            "|surfaceCount=" + cmd.surfaceCount +
+            "|opacity=" + cmd.opacity +
+            "|originX=" + cmd.originX +
+            "|originY=" + cmd.originY +
+            "|width=" + cmd.width +
+            "|height=" + cmd.height +
+            "|m00=" + cmd.surfaceFirstM00 +
+            "|m01=" + cmd.surfaceFirstM01 +
+            "|m03=" + cmd.surfaceFirstM03 +
+            "|m10=" + cmd.surfaceFirstM10 +
+            "|m11=" + cmd.surfaceFirstM11 +
+            "|m13=" + cmd.surfaceFirstM13 +
+            "|m22=" + cmd.surfaceFirstM22
+          );
+          try {
+            var surfaces = cmd.surfaces;
+            if (surfaces !== void) {
+              var surfaceCountValue = surfaces.count;
+              for (var surfIdx = 0; surfIdx < surfaceCountValue; surfIdx++) {
+                var surf = surfaces[surfIdx];
+                if (surf === void) continue;
+                lines.push(
+                  "m2logo.rendererCommandSurface" +
+                  "|commandIndex=" + cmdIdx +
+                  "|sourceKey=" + cmd.sourceKey +
+                  "|surfaceIndex=" + surf.surfaceIndex +
+                  "|renderIndex=" + surf.renderIndex +
+                  "|type=" + surf.type +
+                  "|opacity=" + surf.opacity +
+                  "|originX=" + surf.originX +
+                  "|originY=" + surf.originY +
+                  "|width=" + surf.width +
+                  "|height=" + surf.height +
+                  "|m00=" + surf.m00 +
+                  "|m01=" + surf.m01 +
+                  "|m03=" + surf.m03 +
+                  "|m10=" + surf.m10 +
+                  "|m11=" + surf.m11 +
+                  "|m13=" + surf.m13 +
+                  "|m22=" + surf.m22
+                );
+              }
+            }
+          } catch (surfaceError) {
+            lines.push("m2logo.rendererCommandSurface|commandIndex=" + cmdIdx + "|error=" + errorText(surfaceError));
+          }
+        }
+      }
+    } catch (e) {
+      lines.push("m2logo.rendererCommands|error=" + errorText(e));
+    }
+    try {
+      var frontItems = void;
+      if (state.drawRuntimeFrontDrawItems !== void) {
+        frontItems = state.drawRuntimeFrontDrawItems;
+      } else if (state.drawRuntimeRendererPrep !== void &&
+          state.drawRuntimeRendererPrep.frontDrawItems !== void) {
+        frontItems = state.drawRuntimeRendererPrep.frontDrawItems;
+      } else if (state.rendererPrep !== void &&
+          state.rendererPrep.frontDrawItems !== void) {
+        frontItems = state.rendererPrep.frontDrawItems;
+      }
+      if (frontItems !== void) {
+        var frontCountValue = frontItems.count;
+        lines.push("m2logo.frontDrawItems|count=" + frontCountValue);
+        for (var idx = 0; idx < frontCountValue; idx++) {
+          var item = frontItems[idx];
+          if (item === void) continue;
+          lines.push(
+            "m2logo.frontDrawItem" +
+            "|index=" + idx +
+            "|name=" + item.name +
+            "|sourceKey=" + item.sourceKey +
+            "|objectName=" + item.objectName +
+            "|motionName=" + item.motionName +
+            "|left=" + item.left +
+            "|top=" + item.top +
+            "|width=" + item.width +
+            "|height=" + item.height +
+            "|renderMethodItemIndex=" + item.renderMethodItemIndex
+          );
+        }
+      }
+    } catch (e) {
+      lines.push("m2logo.frontDrawItems|error=" + errorText(e));
+    }
+    return "OK motion_logo_showcase\n" + lines.join("\n");
+  } catch(e) {
+    return "ERR motion_logo_showcase\nerror|stage=" + stage + "|message=" + errorText(e);
+  }
+})()
+					`.replace(/__LOGO_MOTION__/g, logoMotion);
+					script = script.replace(/__RENDERER_BACKEND__/g, rendererBackend);
+					var raw = "";
+					try {
+						raw = evalTJS(script);
+					} catch (e) {
+						if (Date.now() > deadline) {
+							stopped = true;
+							setStatus("showcase failed: " + text(e.message || e), "bad");
+							return;
+						}
+						setStatus("waiting resources", "warn");
+						scheduleStep(500);
+						return;
+					}
+					console.log("[MOTION-LOGO-SHOWCASE] " + raw.replace(/\n/g, " ; "));
+					var parsed = parseRows(raw);
+					var err = parsed.error || {};
+					if (raw.indexOf("ERR motion_logo_showcase") === 0) {
+						var msg = (err.stage || "unknown") + ": " + (err.message || "unknown");
+						if (Date.now() > deadline) {
+							stopped = true;
+							setStatus("showcase failed: " + msg, "bad");
+							return;
+						}
+						setStatus("waiting resources", "warn");
+						scheduleStep(500);
+						return;
+					}
+					var visible = parsed["m2logo.visibleBridge"] || {};
+					var rendered = visible.rendered === "1";
+					var pathUsed = visible.pathUsed === "1";
+					var frame = Number(visible.frame) || 0;
+					var drawCount = Number(visible.drawCount) || 0;
+					var cacheHitCount = Number(visible.cacheHitCount) || 0;
+					var mismatch = visible.mismatchKind || "missing";
+					var ok = raw.indexOf("OK motion_logo_showcase") === 0 &&
+						rendered && pathUsed && mismatch === "none";
+					var animated = ok && drawCount > 1 && frame > 0 &&
+						cacheHitCount === 0;
+						var statusText = animated ? "animated render live" :
+							ok ? "render live, waiting motion" : "not healthy";
+						publishShowcaseState(raw, visible, animated, ok, statusText);
+						setStatus(statusText, animated ? "ok" : ok ? "warn" : "bad");
+					setRow("rendered", visible.rendered || "void", rendered ? "ok" : "bad");
+					setRow("frame", (visible.tick || "?") + "/" + (visible.frame || "?") +
+						" playing=" + (visible.playing || "?") +
+						" replay=" + (visible.replayCount || "0"),
+						frame > 0 ? "ok" : "warn");
+					setRow("draws", (visible.drawCount || "0") +
+						" cache=" + (visible.cacheHitCount || "0"),
+						drawCount > 1 && cacheHitCount === 0 ? "ok" : "warn");
+					setRow("path", visible.pathUsed || "void", pathUsed ? "ok" : "bad");
+					setRow("triangles", visible.triangleCount || "0", Number(visible.triangleCount) > 0 ? "ok" : "bad");
+					setRow("commands", visible.commandCount || "0", Number(visible.commandCount) > 0 ? "ok" : "bad");
+					setRow("target", (visible.targetWidth || "?") + "x" + (visible.targetHeight || "?"), "ok");
+					setRow("mismatch", mismatch, mismatch === "none" ? "ok" : "bad");
+					if (Date.now() > deadline && !animated) {
+						stopped = true;
+						setStatus("render live but still static", "bad");
+						return;
+					}
+					scheduleStep(ok ? 80 : 500);
+				}
+
+				function waitForEngine() {
+					ensurePanel();
+					deadline = Date.now() + 90000;
+					var timer = setInterval(function() {
+						if (stopped) {
+							clearInterval(timer);
+							return;
+						}
+						if (globalThis.Module && typeof Module.evalTJS === "function" &&
+							probeTjsMainWindowReady()) {
+							clearInterval(timer);
+							scheduleStep(50);
+							return;
+						}
+						if (Date.now() > deadline) {
+							clearInterval(timer);
+							stopped = true;
+							setStatus("engine timeout", "bad");
+						}
+					}, 300);
+				}
+
+				if (document.readyState === "loading") {
+					document.addEventListener("DOMContentLoaded", waitForEngine);
+				} else {
+					waitForEngine();
+				}
+			})();
+
+					function krkrEffectiveLogLevel() {
+						var level = Number(globalThis.__krkr_loglevel || 1);
+						return level >= 1 && level <= 3 ? level : 1;
+					}
+					function krkrLogL2(text) {
+						if (krkrEffectiveLogLevel() >= 2) console.log(text);
+					}
+					function krkrWarnL2(text) {
+						if (krkrEffectiveLogLevel() >= 2) console.warn(text);
+					}
+					function krkrEngineConsoleImportant(text) {
+						text = String(text || "");
+						return /\b(error|fatal|abort|exception|failed|panic)\b/i.test(text) ||
+							text.indexOf("[PERF]") >= 0 ||
+							text.indexOf("【致命错误】") >= 0 ||
+							text.indexOf("[IDBFS-SYNC] js-finish error=") >= 0;
+					}
+					function krkrShouldMirrorEngineConsole(text) {
+						return krkrEffectiveLogLevel() >= 2 || krkrEngineConsoleImportant(text);
+					}
+
+					function getKrkrLaunchConfig(kind) {
+						var params = new URLSearchParams(location.search || "");
+						function hasTrueLikeParam(name) {
+							return params.has(name) ||
+								params.get(name) === "1" ||
+								params.get(name) === "true";
+						}
+						function readBoolConfig(names, defaultValue) {
+							for (var i = 0; i < names.length; i++) {
+								var name = names[i];
+								if (!params.has(name)) continue;
+								var value = String(params.get(name) || "").toLowerCase();
+								if (value === "" || value === "1" || value === "true" || value === "yes") return true;
+								if (value === "0" || value === "false" || value === "no") return false;
+							}
+							for (var j = 0; j < names.length; j++) {
+								try {
+									var stored = localStorage.getItem(names[j]);
+									if (stored === null) continue;
+									stored = String(stored || "").toLowerCase();
+									if (stored === "" || stored === "1" || stored === "true" || stored === "yes") return true;
+									if (stored === "0" || stored === "false" || stored === "no") return false;
+								} catch (e) {}
+							}
+							return defaultValue;
+						}
+						var rawRoot = params.get("game") || localStorage.getItem("krkr_game_root") || "/DRACU-RIOT!/";
+						if (!/[\/\\]$/.test(rawRoot)) rawRoot += "/";
+						var rootUrl = new URL(rawRoot, location.origin + "/");
+						var xp3Name = params.get("xp3") || "data.xp3";
+						var targetUrl = kind === "xp3" ? new URL(xp3Name, rootUrl).href : rootUrl.href;
+					var bringupParam = params.get("bringup") || params.get("krkr_dracu_bringup");
+					var looksDracu = /DRACU-RIOT!?/i.test(rootUrl.pathname);
+					var bringup = bringupParam === "1" || bringupParam === "true" ||
+						(bringupParam !== "0" && bringupParam !== "false" && looksDracu);
+					var args = [targetUrl];
+					if (bringup) args.push("-krkr-dracu-bringup");
+					var diagnosticFlagsAllowed = krkrDiagnosticFlagsAllowed();
+					if (hasTrueLikeParam("motion_click_burst_trace") ||
+						hasTrueLikeParam("krkr_motion_click_burst_trace") ||
+						(diagnosticFlagsAllowed &&
+							localStorage.getItem("krkr_motion_click_burst_trace") === "1")) {
+						args.push("-krkr-motion-click-burst-trace");
+					}
+					if (hasTrueLikeParam("motion_trace") ||
+						hasTrueLikeParam("krkr_motion_trace") ||
+						(diagnosticFlagsAllowed &&
+							localStorage.getItem("krkr_motion_trace") === "1")) {
+						args.push("-krkr-motion-trace");
+					}
+					if (params.get("script_snippet_dump") === "1" ||
+						params.get("krkr_script_snippet_dump") === "1") {
+						args.push("-krkr-script-snippet-dump");
+					}
+					if (hasTrueLikeParam("krkr_perf") ||
+						hasTrueLikeParam("krkr-perf") ||
+						(diagnosticFlagsAllowed &&
+							localStorage.getItem("krkr_perf") === "1")) {
+						args.push("-krkr-perf=1");
+						globalThis.__krkr_perf_enabled = true;
+					} else {
+						globalThis.__krkr_perf_enabled = false;
+					}
+					// Log verbosity: 1=compact (default), 2=diagnostic streams, 3=full diagnostic
+					var logLevel = params.get("loglevel") || params.get("krkr_loglevel");
+						if (logLevel && /^[123]$/.test(logLevel)) {
+							args.push("-krkr-loglevel=" + logLevel);
+						}
+						var effectiveLogLevel = logLevel && /^[123]$/.test(logLevel) ? Number(logLevel) : 1;
+						globalThis.__krkr_loglevel = effectiveLogLevel;
+						var motionVerboseLog = effectiveLogLevel >= 2;
+						if (hasTrueLikeParam("motion_verbose_log") ||
+							hasTrueLikeParam("krkr_motion_verbose_log")) {
+							motionVerboseLog = true;
+						}
+						if (params.get("motion_verbose_log") === "0" ||
+							params.get("krkr_motion_verbose_log") === "0" ||
+							hasTrueLikeParam("no_motion_verbose_log") ||
+							hasTrueLikeParam("krkr_no_motion_verbose_log") ||
+							globalThis.__krkr_perf_enabled) {
+							motionVerboseLog = false;
+						}
+						globalThis.__krkrMotionVerboseLog = motionVerboseLog;
+						var savedataSeed = readBoolConfig(["krkr_savedata_seed", "savedata_seed"], true);
+						if (readBoolConfig(["krkr_no_savedata_seed", "no_savedata_seed"], false)) savedataSeed = false;
+						var savedataCreate = readBoolConfig(["krkr_savedata_create", "savedata_create"], true);
+						if (readBoolConfig(["krkr_no_savedata_create", "no_savedata_create"], false)) savedataCreate = false;
+						try {
+							function decodeKrkrConfig(bytes) {
+								if (!bytes || !bytes.length) return "";
+							var useUtf16Le = bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe;
+							var useUtf16Be = bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff;
+							if (!useUtf16Le && !useUtf16Be && bytes.length >= 4) {
+								useUtf16Le = bytes[1] === 0 && bytes[3] === 0;
+								useUtf16Be = bytes[0] === 0 && bytes[2] === 0;
+							}
+							if ((useUtf16Le || useUtf16Be) && typeof TextDecoder != "undefined") {
+								try {
+									return new TextDecoder(useUtf16Be ? "utf-16be" : "utf-16le").decode(bytes);
+								} catch (e) {}
+							}
+							if (typeof TextDecoder != "undefined") {
+								try { return new TextDecoder("utf-8").decode(bytes); } catch (e) {}
+							}
+							var out = "";
+							for (var i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+							return out;
+						}
+						var fs = typeof Module != "undefined" ? Module.FS : null;
+						var cfuPath = "/libsdl/krkrsdl2/.cfu";
+						var cfuInfo = fs && fs.analyzePath ? fs.analyzePath(cfuPath) : null;
+						var savedBytes = cfuInfo && cfuInfo.exists ? fs.readFile(cfuPath) : null;
+						var savedConfig = decodeKrkrConfig(savedBytes);
+						if (fs) {
+							var rootList = "";
+							try { rootList = fs.readdir("/libsdl/krkrsdl2").join(","); } catch (readdirError) { rootList = "ERR:" + readdirError.message; }
+							krkrLogL2("[KRKR-LAUNCH] cfu exists=" + (!!cfuInfo && !!cfuInfo.exists) + " rawBytes=" + (savedBytes ? savedBytes.length : 0) + " chars=" + savedConfig.length + " entries=" + rootList);
+						}
+						savedConfig.split(/\r?\n/).forEach(function(line) {
+							line = String(line || "").replace(/^\ufeff/, "").trim();
+							if (!line || line.charAt(0) === ";") return;
+							args.push(line.charAt(0) === "-" ? line : "-" + line);
+						});
+					} catch (e) {
+						krkrWarnL2("[KRKR-LAUNCH] cfu readback skipped: " + e.message);
+					}
+						return {
+							args: args,
+							gameRoot: rootUrl.href,
+							bringup: bringup,
+							savedataSeed: savedataSeed,
+							savedataCreate: savedataCreate,
+							source: params.has("game") ? "url" : "default-dev",
+						};
+					}
+
+				function replaceKrkrLaunchArgs(args) {
+					if (!Module.arguments) Module.arguments = [];
+					Module.arguments.splice(0, Module.arguments.length);
+					Array.prototype.push.apply(Module.arguments, args);
+					return Module.arguments;
+				}
+
+				var __krkrLaunch = getKrkrLaunchConfig("xp3");
+				krkrLogL2("[KRKR-LAUNCH] root=" + __krkrLaunch.gameRoot + " source=" + __krkrLaunch.source + " bringup=" + __krkrLaunch.bringup + " savedataSeed=" + __krkrLaunch.savedataSeed + " savedataCreate=" + __krkrLaunch.savedataCreate);
+				if (__krkrLaunch.bringup) {
+					krkrWarnL2("[HACK-P0] id=P0-005 state=enabled feature=dracu-launch-default target=DRACU flag=-krkr-dracu-bringup source=" + __krkrLaunch.source);
+				}
+
+				var Module = {
+					arguments: __krkrLaunch.args,
+				noInitialRun: new URLSearchParams(location.search || "").get("survey") === "ffmpeg_avio",
+				preRun: [],
+				postRun: [],
+				print: (function () {
+					var element = document.getElementById("output");
+					if (element) element.value = ""; // clear browser cache
+					return function (text) {
+						if (arguments.length > 1)
+							text = Array.prototype.slice
+								.call(arguments)
+								.join(" ");
+						// These replacements are necessary if you render to raw HTML
+						//text = text.replace(/&/g, "&amp;");
+						//text = text.replace(/</g, "&lt;");
+						//text = text.replace(/>/g, "&gt;");
+						//text = text.replace('\n', '<br>', 'g');
+						var shouldMirror = krkrShouldMirrorEngineConsole(text);
+						if (shouldMirror) console.log(text);
+						if (shouldMirror && element) {
+							element.value += text + "\n";
+							element.scrollTop = element.scrollHeight; // focus on bottom
+						}
+					};
+				})(),
+				printErr: function (text) {
+					if (arguments.length > 1)
+						text = Array.prototype.slice.call(arguments).join(" ");
+					var shouldMirror = krkrShouldMirrorEngineConsole(text);
+					if (shouldMirror) console.error(text);
+					if (!shouldMirror) return;
+					if (!window._krkrLogBuf) window._krkrLogBuf = [];
+					window._krkrLogBuf.push(text + '\n');
+					if (!window._krkrLogTimer) {
+						window._krkrLogTimer = setTimeout(function() {
+							window._krkrLogTimer = null;
+							var buf = window._krkrLogBuf.join('');
+							window._krkrLogBuf = [];
+							fetch('/__krkrlog', {method:'POST', body:buf}).catch(function(){});
+						}, 500);
+					}
+				},
+				locateFile: function(path) {
+					if (path.endsWith('.wasm')) {
+						return path + '?_=' + Date.now();
+					}
+					return path;
+				},
+				canvas: (function () {
+					var canvas = document.getElementById("canvas");
+
+					// As a default initial behavior, pop up an alert when webgl context is lost. To make your
+					// application robust, you may want to override this behavior before shipping!
+					// See http://www.khronos.org/registry/webgl/specs/latest/1.0/#5.15.2
+					canvas.addEventListener(
+						"webglcontextlost",
+						function (e) {
+							alert(
+								"WebGL context lost. You will need to reload the page.",
+							);
+							e.preventDefault();
+						},
+						false,
+					);
+
+					return canvas;
+				})(),
+				setStatus: function (text) {
+					if (!Module.setStatus.last)
+						Module.setStatus.last = { time: Date.now(), text: "" };
+					if (text === Module.setStatus.last.text) return;
+					var m = text.match(/([^(]+)\((\d+(\.\d+)?)\/(\d+)\)/);
+					var now = Date.now();
+					if (m && now - Module.setStatus.last.time < 30) return; // if this is a progress update, skip it if too soon
+					Module.setStatus.last.time = now;
+					Module.setStatus.last.text = text;
+					if (m) {
+						text = m[1];
+						// progressElement.value = parseInt(m[2])*100;
+						// progressElement.max = parseInt(m[4])*100;
+						// progressElement.hidden = false;
+						// spinnerElement.hidden = false;
+					} else {
+						// progressElement.value = null;
+						// progressElement.max = null;
+						// progressElement.hidden = true;
+						// if (!text) spinnerElement.style.display = 'none';
+					}
+					// statusElement.innerHTML = text;
+				},
+				totalDependencies: 0,
+				monitorRunDependencies: function (left) {
+					this.totalDependencies = Math.max(
+						this.totalDependencies,
+						left,
+					);
+					Module.setStatus(
+						left
+							? "Preparing... (" +
+									(this.totalDependencies - left) +
+									"/" +
+									this.totalDependencies +
+									")"
+							: "All downloads complete.",
+					);
+				},
+			};
+			Module.setStatus("Downloading...");
+			window.onerror = function (event) {
+				// TODO: do not warn on ok events like simulating an infinite loop or exitStatus
+				Module.setStatus("Exception thrown, see JavaScript console");
+				// spinnerElement.style.display = 'none';
+				Module.setStatus = function (text) {
+					if (text)
+						Module.printErr("[post-exception status] " + text);
+				};
+			};
+		</script>
+		<script>
+			var ASSERTIONS = 1;
+			/**
+			 * @license
+			 * Copyright 2017 The Emscripten Authors
+			 * SPDX-License-Identifier: MIT
+			 */
+
+			function hasPrefix(str, prefix) {
+				return String.prototype.startsWith
+					? str.startsWith(prefix)
+					: str.indexOf(prefix) === 0;
+			}
+
+			// Prefix of data URIs emitted by SINGLE_FILE and related options.
+			var dataURIPrefix = "data:application/octet-stream;base64,";
+
+			// Indicates whether filename is a base64 data URI.
+			function isDataURI(filename) {
+				return hasPrefix(filename, dataURIPrefix);
+			}
+
+			var fileURIPrefix = "file://";
+
+			// Indicates whether filename is delivered via file protocol (as opposed to http/https)
+			function isFileURI(filename) {
+				return hasPrefix(filename, fileURIPrefix);
+			}
+
+			// Copied from https://github.com/strophe/strophejs/blob/e06d027/src/polyfills.js#L149
+
+			// This code was written by Tyler Akins and has been placed in the
+			// public domain.  It would be nice if you left this header intact.
+			// Base64 code from Tyler Akins -- http://rumkin.com
+
+			/**
+			 * Decodes a base64 string.
+			 * @param {string} input The string to decode.
+			 */
+			var decodeBase64 =
+				typeof atob === "function"
+					? atob
+					: function (input) {
+							var keyStr =
+								"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+
+							var output = "";
+							var chr1, chr2, chr3;
+							var enc1, enc2, enc3, enc4;
+							var i = 0;
+							// remove all characters that are not A-Z, a-z, 0-9, +, /, or =
+							input = input.replace(/[^A-Za-z0-9\+\/\=]/g, "");
+							do {
+								enc1 = keyStr.indexOf(input.charAt(i++));
+								enc2 = keyStr.indexOf(input.charAt(i++));
+								enc3 = keyStr.indexOf(input.charAt(i++));
+								enc4 = keyStr.indexOf(input.charAt(i++));
+
+								chr1 = (enc1 << 2) | (enc2 >> 4);
+								chr2 = ((enc2 & 15) << 4) | (enc3 >> 2);
+								chr3 = ((enc3 & 3) << 6) | enc4;
+
+								output = output + String.fromCharCode(chr1);
+
+								if (enc3 !== 64) {
+									output = output + String.fromCharCode(chr2);
+								}
+								if (enc4 !== 64) {
+									output = output + String.fromCharCode(chr3);
+								}
+							} while (i < input.length);
+							return output;
+						};
+
+			// Converts a string of base64 into a byte array.
+			// Throws error on invalid input.
+			function intArrayFromBase64(s) {
+				if (
+					typeof ENVIRONMENT_IS_NODE === "boolean" &&
+					ENVIRONMENT_IS_NODE
+				) {
+					var buf;
+					try {
+						// TODO: Update Node.js externs, Closure does not recognize the following Buffer.from()
+						/**@suppress{checkTypes}*/
+						buf = Buffer.from(s, "base64");
+					} catch (_) {
+						buf = new Buffer(s, "base64");
+					}
+					return new Uint8Array(
+						buf["buffer"],
+						buf["byteOffset"],
+						buf["byteLength"],
+					);
+				}
+
+				try {
+					var decoded = decodeBase64(s);
+					var bytes = new Uint8Array(decoded.length);
+					for (var i = 0; i < decoded.length; ++i) {
+						bytes[i] = decoded.charCodeAt(i);
+					}
+					return bytes;
+				} catch (_) {
+					throw new Error(
+						"Converting base64 string to bytes failed.",
+					);
+				}
+			}
+
+			// If filename is a base64 data URI, parses and returns data (Buffer on node,
+			// Uint8Array otherwise). If filename is not a base64 data URI, returns undefined.
+			function tryParseAsDataURI(filename) {
+				if (!isDataURI(filename)) {
+					return;
+				}
+
+				return intArrayFromBase64(filename.slice(dataURIPrefix.length));
+			}
+
+			/**
+			 * @license
+			 * Copyright 2017 The Emscripten Authors
+			 * SPDX-License-Identifier: MIT
+			 */
+
+			/** @type {function(string, boolean=, number=)} */
+			function intArrayFromString(stringy, dontAddNull, length) {
+				var len = length > 0 ? length : lengthBytesUTF8(stringy) + 1;
+				var u8array = new Array(len);
+				var numBytesWritten = stringToUTF8Array(
+					stringy,
+					u8array,
+					0,
+					u8array.length,
+				);
+				if (dontAddNull) u8array.length = numBytesWritten;
+				return u8array;
+			}
+
+			function intArrayToString(array) {
+				var ret = [];
+				for (var i = 0; i < array.length; i++) {
+					var chr = array[i];
+					if (chr > 0xff) {
+						if (ASSERTIONS) {
+							assert(
+								false,
+								"Character code " +
+									chr +
+									" (" +
+									String.fromCharCode(chr) +
+									")  at offset " +
+									i +
+									" not in 0x00-0xFF.",
+							);
+						}
+						chr &= 0xff;
+					}
+					ret.push(String.fromCharCode(chr));
+				}
+				return ret.join("");
+			}
+
+			// Work-around iframe focus
+			// https://github.com/emscripten-core/emscripten/pull/7631
+			document
+				.getElementById("canvas")
+				.addEventListener("mouseenter", function (e) {
+					window.focus();
+				});
+			document
+				.getElementById("canvas")
+				.addEventListener("click", function (e) {
+					window.focus();
+				});
+
+			// Work-around chromium autoplay policy
+			// https://github.com/emscripten-core/emscripten/issues/6511
+			// https://github.com/emscripten-ports/SDL2/pull/104
+			function resumeAudio(e) {
+				if (
+					typeof Module === "undefined" ||
+					typeof Module.SDL2 == "undefined" ||
+					typeof Module.SDL2.audioContext == "undefined"
+				)
+					return;
+				if (Module.SDL2.audioContext.state == "suspended") {
+					Module.SDL2.audioContext.resume();
+				}
+				if (Module.SDL2.audioContext.state == "running") {
+					document
+						.getElementById("canvas")
+						.removeEventListener("click", resumeAudio);
+					document.removeEventListener("keydown", resumeAudio);
+				}
+			}
+			document
+				.getElementById("canvas")
+				.addEventListener("click", resumeAudio);
+			document.addEventListener("keydown", resumeAudio);
+
+			function startFallbackRenderer() {
+				var canvas = document.getElementById("canvas");
+				var ctx = null;
+				var lastFrameCount = 0;
+				var fallbackActive = false;
+				var checkInterval = setInterval(function() {
+					var r = globalThis.__krkr_render;
+					if (!r || !r.w || !r.h || !r.pixels) return;
+					if (r.frameCount === lastFrameCount) return;
+					lastFrameCount = r.frameCount;
+					if (!fallbackActive) {
+						if (Module.SDL2 && Module.SDL2.ctx) {
+							krkrLogL2("[Fallback] SDL2 EM_ASM path is working, fallback not needed");
+							clearInterval(checkInterval);
+							return;
+						}
+						fallbackActive = true;
+						krkrWarnL2("[Fallback] SDL2 EM_ASM path failed, activating JS fallback renderer");
+					}
+					try {
+						if (!ctx) ctx = canvas.getContext("2d");
+						if (!ctx) { console.error("[Fallback] Cannot get 2d context"); return; }
+						var w = r.w, h = r.h, pixels = r.pixels;
+						if (canvas.width !== w || canvas.height !== h) {
+							canvas.width = w;
+							canvas.height = h;
+						}
+						var imageData = ctx.createImageData(w, h);
+						var src = pixels / 4;
+						var heap32 = new Int32Array(Module.wasmMemory.buffer);
+						var data32 = new Int32Array(imageData.data.buffer);
+						var data8 = new Uint8Array(imageData.data.buffer);
+						var num = data32.length;
+						data32.set(heap32.subarray(src, src + num));
+						for (var i = 3, j = i + 4 * num; i < j; i = i + 4 | 0) {
+							data8[i] = 0xff;
+						}
+						ctx.putImageData(imageData, 0, 0);
+					} catch(e) {
+						console.error("[Fallback] render error:", e);
+					}
+				}, 100);
+			}
+
+				window.__krkr_debugRender = function() {
+					var r = globalThis.__krkr_render;
+					if (!r) { console.log("No render data yet. __krkr_render is undefined."); return; }
+					console.log("Render state:", JSON.stringify({w: r.w, h: r.h, pixels: r.pixels, frameCount: r.frameCount, lastFrame: r.lastFrame}));
+					console.log("Module.SDL2:", Module.SDL2);
+					console.log("__fb_proxy_count:", globalThis.__fb_proxy_count);
+				};
+
+				function logSavedataOverlay(line) {
+					var text = "[KRKR-SAVEDATA] " + line;
+					krkrLogL2(text);
+					try {
+						if (!window.__krkrSavedataProbeLines) window.__krkrSavedataProbeLines = [];
+						window.__krkrSavedataProbeLines.push(text);
+					} catch (e) {}
+					if (krkrEffectiveLogLevel() >= 2 || /\b(error|timeout)\b/i.test(text)) {
+						try {
+							fetch("/__krkrlog", { method: "POST", body: text + "\n" }).catch(function() {});
+						} catch (e) {}
+					}
+				}
+
+				function syncSavedataOverlay(reason, done) {
+					try {
+						if (typeof globalThis.__krkrRequestSavedataSync === "function") {
+							globalThis.__krkrRequestSavedataSync({
+								source: reason || "page",
+								delayMs: 0,
+								finish: done
+							});
+							return;
+						}
+						if (!globalThis.Module || !Module.FS || typeof Module.FS.syncfs !== "function") {
+							done(new Error("Module.FS.syncfs is not ready"));
+							return;
+						}
+						Module.FS.syncfs(false, function(err) {
+							if (err) done(new Error(String(err)));
+							else done(null);
+						});
+					} catch (e) {
+						done(e);
+					}
+				}
+
+				(function installSavedataSyncQueue() {
+					var state = {
+						pending: false,
+						inProgress: false,
+						timer: 0,
+						requestCount: 0,
+						startCount: 0,
+						finishCount: 0,
+						totalCostMs: 0,
+						lastCostMs: 0,
+						lastDelayMs: 0,
+						lastRequestAt: 0,
+						lastStartAt: 0,
+						lastFinishAt: 0,
+						history: [],
+						pendingCallbacks: [],
+						currentCallbacks: [],
+						pendingSources: [],
+						currentSources: []
+					};
+					globalThis.__krkrSavedataSyncState = state;
+					function hashBytes(bytes) {
+						var hash = 2166136261 >>> 0;
+						for (var i = 0; i < bytes.length; i++) {
+							hash ^= bytes[i];
+							hash = Math.imul(hash, 16777619) >>> 0;
+						}
+						return "0x" + hash.toString(16).padStart(8, "0");
+					}
+					function fileSummary(path) {
+						try {
+							var fs = Module && Module.FS;
+							if (!fs || !fs.analyzePath(path).exists) return path + ":missing";
+							var bytes = fs.readFile(path);
+							return path + ":size=" + bytes.length + ":hash=" + hashBytes(bytes);
+						} catch (e) {
+							return path + ":error=" + (e.message || e);
+						}
+					}
+					function savedataSummary() {
+						return [
+							fileSummary("/libsdl/krkrsdl2/datasc.ksd"),
+							fileSummary("/libsdl/krkrsdl2/datasu.ksd")
+						].join(" ");
+					}
+					function finishAll(err) {
+						var callbacks = state.currentCallbacks.splice(0);
+						state.currentSources.splice(0);
+						for (var i = 0; i < callbacks.length; i++) {
+							try { callbacks[i](err || null); } catch (e) {}
+						}
+					}
+					function start() {
+						if (state.inProgress || !state.pending) return;
+						state.pending = false;
+						state.inProgress = true;
+						state.startCount++;
+						state.lastStartAt = Date.now();
+						state.currentCallbacks = state.pendingCallbacks.splice(0);
+						state.currentSources = state.pendingSources.splice(0);
+						var sources = state.currentSources.join(",");
+						state.history.push({
+							event: "start",
+							time: state.lastStartAt,
+							count: state.startCount,
+							sources: state.currentSources.slice()
+						});
+						if (state.history.length > 64) state.history.shift();
+						logSavedataOverlay("syncfs-false start count=" + state.startCount + " sources=" + (sources || "unknown") + " before=" + savedataSummary());
+						try {
+							if (!globalThis.Module || !Module.FS || typeof Module.FS.syncfs !== "function") {
+								throw new Error("Module.FS.syncfs is not ready");
+							}
+							Module.FS.syncfs(false, function(err) {
+								state.finishCount++;
+								state.lastFinishAt = Date.now();
+								state.lastCostMs = state.lastFinishAt - state.lastStartAt;
+								state.totalCostMs += state.lastCostMs;
+								state.history.push({
+									event: err ? "finish-error" : "finish-ok",
+									time: state.lastFinishAt,
+									count: state.finishCount,
+									costMs: state.lastCostMs,
+									sources: state.currentSources.slice(),
+									error: err ? String(err) : ""
+								});
+								if (state.history.length > 64) state.history.shift();
+								state.inProgress = false;
+								if (err) {
+									logSavedataOverlay("syncfs-false finish=error count=" + state.finishCount + " message=" + err);
+									finishAll(new Error(String(err)));
+								} else {
+									logSavedataOverlay("syncfs-false finish=ok count=" + state.finishCount + " after=" + savedataSummary());
+									finishAll(null);
+								}
+								if (state.pending) schedule(0);
+							});
+						} catch (e) {
+							state.finishCount++;
+							state.lastFinishAt = Date.now();
+							state.lastCostMs = state.lastStartAt ? state.lastFinishAt - state.lastStartAt : 0;
+							state.totalCostMs += state.lastCostMs;
+							state.history.push({
+								event: "finish-throw",
+								time: state.lastFinishAt,
+								count: state.finishCount,
+								costMs: state.lastCostMs,
+								sources: state.currentSources.slice(),
+								error: e.message || String(e)
+							});
+							if (state.history.length > 64) state.history.shift();
+							state.inProgress = false;
+							logSavedataOverlay("syncfs-false finish=error count=" + state.finishCount + " message=" + (e.message || e));
+							finishAll(e);
+							if (state.pending) schedule(250);
+						}
+					}
+					function schedule(delayMs) {
+						if (state.timer) clearTimeout(state.timer);
+						state.timer = setTimeout(function() {
+							state.timer = 0;
+							start();
+						}, Math.max(0, delayMs || 0));
+					}
+					globalThis.__krkrRequestSavedataSync = function(options) {
+						options = options || {};
+						state.requestCount++;
+						state.lastRequestAt = Date.now();
+						state.lastDelayMs = options.delayMs === void 0 ? 120 : options.delayMs;
+						state.pending = true;
+						if (typeof options.finish === "function") state.pendingCallbacks.push(options.finish);
+						state.pendingSources.push(String(options.source || "unknown") + "#" + state.requestCount);
+						state.history.push({
+							event: "request",
+							time: state.lastRequestAt,
+							count: state.requestCount,
+							source: String(options.source || "unknown"),
+							delayMs: state.lastDelayMs,
+							inProgress: state.inProgress ? 1 : 0
+						});
+						if (state.history.length > 64) state.history.shift();
+						logSavedataOverlay(
+							"syncfs-false request count=" + state.requestCount +
+							" source=" + String(options.source || "unknown") +
+							" inProgress=" + (state.inProgress ? 1 : 0) +
+							" delayMs=" + state.lastDelayMs
+						);
+						schedule(state.lastDelayMs);
+					};
+					globalThis.__krkrWaitSavedataSync = function(timeoutMs) {
+						timeoutMs = timeoutMs || 5000;
+						return new Promise(function(resolve, reject) {
+							var done = false;
+							function finish(err) {
+								if (done) return;
+								done = true;
+								clearTimeout(timer);
+								if (err) reject(err);
+								else resolve(true);
+							}
+							var timer = setTimeout(function() {
+								finish(new Error("savedata sync timeout"));
+							}, timeoutMs);
+							if (!state.pending && !state.inProgress) {
+								finish(null);
+								return;
+							}
+							if (state.inProgress && !state.pending) state.currentCallbacks.push(finish);
+							else state.pendingCallbacks.push(finish);
+						});
+					};
+				})();
+
+				function runSavedataOverlayCreateProbe() {
+					return Module.evalTJS(String.raw`
+(function(){
+  var out = "";
+  try {
+    var scripts = void;
+    try { scripts = Scripts; } catch(noScripts) { return "WAIT savedata_overlay_create|reason=no-Scripts"; }
+    try { scripts.tryPropGet; } catch(noTryPropGet) { return "WAIT savedata_overlay_create|reason=no-tryPropGet"; }
+    try { scripts.safeEvalStorage; } catch(noSafeEval) { return "WAIT savedata_overlay_create|reason=no-safeEvalStorage"; }
+    var kg = scripts.tryPropGet(global, "kag", void);
+    if (kg === void || (typeof kg) != "Object") return "WAIT savedata_overlay_create|reason=no-kag";
+    var root = scripts.tryPropGet(kg, "saveDataLocation", void);
+    if (root === void) return "WAIT savedata_overlay_create|reason=no-saveDataLocation";
+    var dataName = scripts.tryPropGet(kg, "dataName", "data");
+    var sc = root + "/" + dataName + "sc.ksd";
+    var su = root + "/" + dataName + "su.ksd";
+    var beforeSc = Storages.isExistentStorage(sc) ? 1 : 0;
+    var beforeSu = Storages.isExistentStorage(su) ? 1 : 0;
+    out += "paths|root=" + root + "|dataName=" + dataName + "|sc=" + sc + "|su=" + su + "|beforeSc=" + beforeSc + "|beforeSu=" + beforeSu;
+    var saveFn = scripts.tryPropGet(kg, "saveSystemVariables", void);
+    if ((beforeSc !== 1 || beforeSu !== 1) && saveFn !== void && (typeof saveFn) == "Object") {
+      kg.saveSystemVariables();
+      out += "\naction|saveSystemVariables=1";
+    } else if (beforeSc !== 1 || beforeSu !== 1) {
+      return "WAIT savedata_overlay_create|reason=no-saveSystemVariables\n" + out;
+    } else {
+      out += "\naction|saveSystemVariables=0";
+    }
+    var afterSc = Storages.isExistentStorage(sc) ? 1 : 0;
+    var afterSu = Storages.isExistentStorage(su) ? 1 : 0;
+    out += "\nafter|sc=" + afterSc + "|su=" + afterSu;
+    if (afterSc !== 1 || afterSu !== 1) {
+      return "WAIT savedata_overlay_create|reason=pending-save\n" + out;
+    }
+    if (afterSc) {
+      try {
+        var scObj = scripts.safeEvalStorage(sc);
+        var scCount = (scObj !== void && typeof scObj == "Object" && scObj.count !== void) ? scObj.count : "void";
+        out += "\nvalidate|sc=ok|path=" + sc + "|type=" + typeof scObj + "|count=" + scCount;
+      } catch(scErr) {
+        out += "\nvalidate|sc=error|path=" + sc + "|message=" + scErr;
+      }
+    } else {
+      out += "\nvalidate|sc=missing|path=" + sc;
+    }
+    if (afterSu) {
+      try {
+        var suObj = scripts.safeEvalStorage(su);
+        var suCount = (suObj !== void && typeof suObj == "Object" && suObj.count !== void) ? suObj.count : "void";
+        out += "\nvalidate|su=ok|path=" + su + "|type=" + typeof suObj + "|count=" + suCount;
+      } catch(suErr) {
+        out += "\nvalidate|su=error|path=" + su + "|message=" + suErr;
+      }
+    } else {
+      out += "\nvalidate|su=missing|path=" + su;
+    }
+    return "OK savedata_overlay_create\n" + out;
+  } catch(e) {
+    return "ERR savedata_overlay_create|message=" + e + "\n" + out;
+  }
+})()
+					`);
+				}
+
+				function ensureSavedataOverlayCreated() {
+					if (!__krkrLaunch.savedataCreate) {
+						logSavedataOverlay("overlay create=disabled");
+						return;
+					}
+					var deadline = Date.now() + 60000;
+					var attempts = 0;
+					function step() {
+						attempts++;
+						if (!globalThis.Module || typeof Module.evalTJS !== "function") {
+							if (Date.now() > deadline) {
+								logSavedataOverlay("overlay create=timeout reason=evalTJS-not-ready attempts=" + attempts);
+								return;
+							}
+							setTimeout(step, 500);
+							return;
+						}
+						var raw = "";
+						try {
+							raw = runSavedataOverlayCreateProbe();
+						} catch (e) {
+							if (Date.now() > deadline) {
+								logSavedataOverlay("overlay create=error message=" + (e.message || e) + " attempts=" + attempts);
+								return;
+							}
+							setTimeout(step, 500);
+							return;
+						}
+						if (/^WAIT\b/.test(String(raw || ""))) {
+							if (Date.now() > deadline) {
+								logSavedataOverlay("overlay create=timeout raw=" + String(raw || "").replace(/\n/g, " ; "));
+								return;
+							}
+							setTimeout(step, 500);
+							return;
+						}
+						window.__krkrSavedataOverlayEnsureResult = raw;
+						logSavedataOverlay("overlay create result=" + String(raw || "").replace(/\n/g, " ; "));
+						syncSavedataOverlay("post-create", function(err) {
+							if (err) logSavedataOverlay("overlay create syncfs-false=error message=" + err.message);
+							else logSavedataOverlay("overlay create syncfs-false=ok");
+						});
+					}
+					setTimeout(step, 500);
+				}
+
+			function loadMainJs() {
+				var script = document.createElement("script");
+				script.src = "krkrsdl2.js?" + Date.now();
+
+				// 等待 js 文件加载完毕后，按下启动器按钮！
+				script.onload = function () {
+
+
+					instantiate_krkrsdl2_module(Module)
+						.then(function (instance) {
+							krkrLogL2("模块唤醒成功！引擎底层初始化完毕！");
+							startFallbackRenderer();
+							ensureSavedataOverlayCreated();
+						})
+					.catch(function (err) {
+						console.error("【致命错误】模块唤醒失败:", err);
+					});
+				};
+
+				document.body.appendChild(script);
+			}
+				function runWithXP3() {
+
+
+					// 关键修复：从 Module 中提取现代作用域下的文件系统 API
+					var currentFS = Module.FS;
+				// 兼容写法：如果 IDBFS 没有暴露在全局，就从文件系统内部拿
+					var currentIDBFS =
+						typeof IDBFS !== "undefined"
+							? IDBFS
+							: currentFS.filesystems.IDBFS;
+					var persistedSaveDataLogBatch = [];
+					function flushPersistedSaveDataLog() {
+						if (!persistedSaveDataLogBatch.length) return;
+						if (krkrEffectiveLogLevel() < 2) {
+							persistedSaveDataLogBatch = [];
+							return;
+						}
+						var body = persistedSaveDataLogBatch.join("\n") + "\n";
+						persistedSaveDataLogBatch = [];
+						try {
+							fetch("/__krkrlog", { method: "POST", body: body }).catch(function() {});
+						} catch (e) {}
+					}
+					function logPersistedSaveData(line) {
+						var text = "[KRKR-SAVEDATA] " + line;
+						krkrLogL2(text);
+						persistedSaveDataLogBatch.push(text);
+						try {
+							if (!window.__krkrSavedataProbeLines) window.__krkrSavedataProbeLines = [];
+							window.__krkrSavedataProbeLines.push(text);
+						} catch (e) {}
+					}
+					function sanitizePersistedPreview(text) {
+						return String(text || "")
+							.replace(/[\r\n\t]+/g, " ")
+							.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+/g, ".")
+							.slice(0, 180);
+					}
+					function persistedHex(bytes, max) {
+						var out = [];
+						var count = Math.min(bytes ? bytes.length : 0, max);
+						for (var i = 0; i < count; i++) out.push(bytes[i].toString(16).padStart(2, "0"));
+						return out.join(" ");
+					}
+					function persistedTextPreview(bytes, encoding, max) {
+						if (!bytes || !bytes.length || typeof TextDecoder == "undefined") return "";
+						try {
+							return sanitizePersistedPreview(new TextDecoder(encoding).decode(bytes.slice(0, Math.min(bytes.length, max))));
+						} catch (e) {
+							return "ERR:" + e.message;
+						}
+					}
+					function inspectPersistedFile(fs, path) {
+						var info = fs.analyzePath(path);
+						if (!info || !info.exists) {
+							logPersistedSaveData("file path=" + path + " exists=0");
+							return;
+						}
+						var bytes = fs.readFile(path);
+						var sampleLimit = Math.min(bytes.length, 65536);
+						var utf8 = persistedTextPreview(bytes, "utf-8", sampleLimit);
+						var utf16le = persistedTextPreview(bytes, "utf-16le", sampleLimit);
+						var textForNeedles = utf8 + "\n" + utf16le;
+						var needles = ["menulock", "allskip", "afterskip", "enterSkipOnReadedLabel", "nosewhenskip"];
+						var hits = [];
+						for (var i = 0; i < needles.length; i++) {
+							if (textForNeedles.indexOf(needles[i]) >= 0) hits.push(needles[i]);
+						}
+						logPersistedSaveData(
+							"file path=" + path +
+							" exists=1 size=" + bytes.length +
+							" hexHead=" + persistedHex(bytes, 32) +
+							" utf8Head=" + JSON.stringify(utf8) +
+							" utf16leHead=" + JSON.stringify(utf16le) +
+							" keywordHits=" + (hits.length ? hits.join(",") : "none")
+						);
+					}
+					function inspectPersistedSaveData(fs, stage) {
+						var root = "/libsdl/krkrsdl2";
+						try {
+							var entries = fs.readdir(root).filter(function(name) { return name != "." && name != ".."; }).sort();
+							var desc = entries.map(function(name) {
+								var path = root + "/" + name;
+								try {
+									var stat = fs.stat(path);
+									return name + (fs.isDir(stat.mode) ? "/" : ":" + stat.size);
+								} catch (e) {
+									return name + ":ERR";
+								}
+							});
+							logPersistedSaveData("stage=" + stage + " root=" + root + " entries=" + (desc.length ? desc.join(",") : "(empty)"));
+							inspectPersistedFile(fs, root + "/datasc.ksd");
+							inspectPersistedFile(fs, root + "/datasu.ksd");
+						} catch (e) {
+							logPersistedSaveData("stage=" + stage + " error=" + e.message);
+						}
+						flushPersistedSaveDataLog();
+						try { window.__krkrSavedataProbeDone = true; } catch (e) {}
+					}
+						function seedPersistedSaveData(fs, launch, done) {
+							var root = "/libsdl/krkrsdl2";
+							var fileSet = Object.create(null);
+							var files = [];
+							var index = 0;
+							var seeded = [];
+							var skipped = [];
+							var seedRoot = new URL("savedata/", launch.gameRoot).href;
+							if (!launch.savedataSeed) {
+								logPersistedSaveData("overlay seed=disabled gameRoot=" + launch.gameRoot + " overlayRoot=" + root);
+								done();
+								return;
+							}
+							logPersistedSaveData("overlay seed=start gameRoot=" + launch.gameRoot + " seedRoot=" + seedRoot + " overlayRoot=" + root + " mode=non-overwrite");
+							function addSeedFile(name) {
+								name = String(name || "").trim();
+								if (!name || name == "." || name == "..") return;
+								if (name.indexOf("/") >= 0 || name.indexOf("\\") >= 0) return;
+								if (fileSet[name]) return;
+								fileSet[name] = true;
+								files.push(name);
+							}
+							function finish(err) {
+								if (err) {
+									logPersistedSaveData("overlay seed finish=error message=" + err.message);
+									flushPersistedSaveDataLog();
+									done();
+									return;
+								}
+								if (!seeded.length) {
+									logPersistedSaveData("overlay seed finish=noop skipped=" + (skipped.length ? skipped.join(",") : "none"));
+									flushPersistedSaveDataLog();
+									done();
+									return;
+								}
+								logPersistedSaveData("overlay seed finish=syncfs-false files=" + seeded.join(",") + " skipped=" + (skipped.length ? skipped.join(",") : "none"));
+								flushPersistedSaveDataLog();
+								fs.syncfs(false, function(syncErr) {
+									if (syncErr) logPersistedSaveData("overlay seed syncfs-false error=" + syncErr);
+									else logPersistedSaveData("overlay seed syncfs-false ok files=" + seeded.join(","));
+									flushPersistedSaveDataLog();
+									done();
+								});
+							}
+							function next() {
+								if (index >= files.length) {
+									finish(null);
+									return;
+								}
+								var name = files[index++];
+								var path = root + "/" + name;
+								var info = fs.analyzePath(path);
+								if (info && info.exists) {
+									logPersistedSaveData("overlay seed file=" + name + " action=keep-existing");
+									next();
+									return;
+								}
+								var url = new URL(name, seedRoot).href;
+								logPersistedSaveData("overlay seed file=" + name + " action=fetch url=" + url);
+								fetch(url, { cache: "no-store" })
+									.then(function(response) {
+										if (!response.ok) throw new Error("HTTP " + response.status);
+										return response.arrayBuffer();
+									})
+									.then(function(buffer) {
+										var bytes = new Uint8Array(buffer);
+										fs.writeFile(path, bytes);
+										seeded.push(name);
+										logPersistedSaveData("overlay seed file=" + name + " action=write size=" + bytes.length);
+										next();
+									})
+									.catch(function(err) {
+										skipped.push(name);
+										logPersistedSaveData("overlay seed file=" + name + " action=skip error=" + err.message);
+										next();
+									});
+							}
+							fetch(seedRoot, { cache: "no-store" })
+								.then(function(response) {
+									if (!response.ok) throw new Error("HTTP " + response.status);
+									return response.text();
+								})
+								.then(function(text) {
+									text.split(/\r?\n/).forEach(addSeedFile);
+									addSeedFile("datasc.ksd");
+									addSeedFile("datasu.ksd");
+									logPersistedSaveData("overlay seed listing=count=" + files.length + " files=" + (files.length ? files.join(",") : "none"));
+									next();
+								})
+								.catch(function(err) {
+									addSeedFile("datasc.ksd");
+									addSeedFile("datasu.ksd");
+									logPersistedSaveData("overlay seed listing=unavailable error=" + err.message + " fallbackFiles=" + files.join(","));
+									next();
+								});
+						}
+
+					try {
+						currentFS.mkdir("/libsdl");
+						currentFS.mkdir("/libsdl/krkrsdl2");
+						currentFS.mount(currentIDBFS, {}, "/libsdl/krkrsdl2");
+
+				} catch (e) {
+					console.error("【致命错误】文件系统初始化失败：", e);
+					return;
+				}
+
+				Module["addRunDependency"]("savedata");
+				var launch = getKrkrLaunchConfig("xp3");
+				replaceKrkrLaunchArgs(launch.args);
+				if (typeof arguments_ != "undefined") arguments_ = Module.arguments;
+				krkrLogL2("[KRKR-LAUNCH] prerun initial args=" + JSON.stringify(Module.arguments));
+
+
+						currentFS.syncfs(true, function (err) {
+							if (err) console.warn("存档同步可能遇到问题:", err);
+							inspectPersistedSaveData(currentFS, "after-syncfs-true-before-seed");
+
+							var launch = getKrkrLaunchConfig("xp3");
+							seedPersistedSaveData(currentFS, launch, function() {
+							inspectPersistedSaveData(currentFS, "after-seed");
+							var launch = getKrkrLaunchConfig("xp3");
+							replaceKrkrLaunchArgs(launch.args);
+							if (typeof arguments_ != "undefined") arguments_ = Module.arguments;
+							krkrLogL2("[KRKR-LAUNCH] prerun args=" + JSON.stringify(Module.arguments));
+
+							Module["removeRunDependency"]("savedata");
+						});
+					});
+				
+				}
+			Module["preRun"].push(runWithXP3);
+
+			if (!window.WebAssembly) {
+				// Current browser does not support WebAssembly, load the .wasm.js JavaScript fallback
+				// before the main JS runtime.
+				var wasm2js = document.createElement("script");
+				wasm2js.src = "krkrsdl2.wasm.js";
+				wasm2js.onload = loadMainJs;
+				document.body.appendChild(wasm2js);
+			} else {
+				// Current browser supports Wasm, proceed with loading the main JS runtime.
+				loadMainJs();
+			}
+		</script>
+	</body>
+</html>

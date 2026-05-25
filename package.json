@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "diag:gate": "node diag_suite.js gate",
+    "diag:survey": "node diag_suite.js survey"
+  },
+  "dependencies": {
+    "puppeteer": "^24.40.0"
+  }
+}
